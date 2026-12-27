@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Anatomy AR</title>
+<meta name="description" content="See muscles, blood vessels, organs and bones on real people, live through your phone camera.">
+<meta property="og:title" content="Anatomy AR">
+<meta property="og:description" content="See muscles, blood vessels, organs and bones on real people, live through your phone camera.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#24100f;--panel:#1b0c0cf2;--ink:#f6ebdd;--dim:#cdb5a6;--line:#5a3530;--red:#e8513c}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:500 17px/1.4 "Alegreya Sans",system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:10px;background:#4a2722;padding:0 14px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid #ffd9a8;outline-offset:2px}
+button.go{background:var(--red);color:#1b0505;font-weight:800}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#stage{position:fixed;inset:0;background:radial-gradient(90% 60% at 50% 38%,#6b2e27,#3a1815 60%,#24100f)}
+#stage>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#stage #pic{inset:auto}
+#gl{touch-action:none;user-select:none;-webkit-user-select:none}
+#top{position:fixed;z-index:3;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;pointer-events:none}
+#top>*{pointer-events:auto}
+h1{font-size:24px;line-height:1.05;font-weight:800;margin:0 auto 0 0;text-shadow:0 1px 6px #0009}
+#side{position:fixed;z-index:2;right:14px;top:calc(70px + env(safe-area-inset-top,0px));display:grid;gap:8px}
+#side button,#top button{background:var(--panel)}
+</style></head><body>
+<div id="stage"><video id="vid" playsinline muted autoplay hidden></video><img id="pic" alt="" hidden><canvas id="gl" aria-label="3D human body. Drag to turn, pinch to zoom, tap a part to name it."></canvas></div>
+<header id="top"><h1>Anatomy AR</h1><button id="bFind">Find</button><button id="bOpt">Options</button></header>
+<div id="side"><button id="bFlip">Flip</button><button id="bReset">Reset</button></div>
+
+<style>
+#dock{position:fixed;z-index:3;left:0;right:0;bottom:0;padding:0 14px calc(12px + env(safe-area-inset-bottom,0px));pointer-events:none}
+#dock>*{max-width:560px;margin:0 auto;pointer-events:auto}
+#card,#note,#peel{background:var(--panel);border-radius:16px;padding:12px 14px}
+#card,#note{margin-bottom:8px}#hint{width:fit-content;background:var(--panel);border-radius:12px;padding:8px 14px;margin:0 auto 8px;text-align:center}
+#card h2{margin:0;font-size:22px;line-height:1.1;font-weight:800}
+#card p,#note p{margin:4px 0 10px}#sys{color:var(--dim);font-size:15px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>button{flex:1}
+#now{display:flex;align-items:center;gap:8px}#now div{flex:1;text-align:center;line-height:1.15}
+#now b{display:block;font-size:26px;font-weight:800}#now span{color:var(--dim);font-size:15px}
+#now button{width:52px;padding:0;font-size:26px}
+#peelR{appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:0;background:none;display:block;touch-action:none}
+#peelR::-webkit-slider-runnable-track{height:12px;border-radius:6px;background:var(--trk)}
+#peelR::-moz-range-track{height:12px;border-radius:6px;background:var(--trk)}
+#peelR::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;margin-top:-10px;border-radius:50%;background:#fff6ea;border:4px solid #24100f}
+#peelR::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:#fff6ea;border:4px solid #24100f}
+#stops{display:grid;grid-template-columns:repeat(6,1fr);margin:-6px -8px 6px}
+#stops button{background:none;padding:0;font-size:14px;color:var(--dim)}#stops button[aria-pressed=true]{color:var(--ink);font-weight:800}
+#arBtns{margin-top:2px}
+#load{height:8px;border-radius:4px;background:#4a2722;overflow:hidden;margin:4px 0 6px}#load i{display:block;height:100%;width:0;background:var(--red)}
+</style>
+<section id="dock">
+ <p id="hint" role="status" hidden></p>
+ <div id="card" hidden><h2 id="cName"></h2><span id="sys"></span><p id="cFact"></p><div class="row"><button id="cSolo" aria-pressed="false">Show alone</button><button id="cX">Close</button></div></div>
+ <div id="note" hidden><p id="nText"></p><div class="row"><button id="nPhoto">Take or pick a photo</button><button id="nX">Close</button></div></div>
+ <div id="peel">
+  <div id="wait"><b id="wText">Loading the body</b><div id="load"><i></i></div></div>
+  <div id="ctl" hidden>
+   <div id="now"><button id="prev" aria-label="Put a layer back">&minus;</button><div aria-live="polite"><b id="lName"></b><span id="lSub"></span></div><button id="next" aria-label="Uncover the next layer">+</button></div>
+   <input id="peelR" type="range" min="0" max="5" step="0.01" value="0" aria-label="Uncover layers">
+   <div id="stops"></div>
+  </div>
+  <div class="seg" id="where" hidden style="margin-bottom:8px"><button data-p="people" aria-pressed="true">On people</button><button data-p="room" aria-pressed="false">In the room</button></div>
+  <div class="row" id="arBtns"><button id="bAR" class="go">Start camera</button><button id="bCam" hidden>Front camera</button><button id="bPlace" hidden>Place here</button></div>
+ </div>
+</section>
+
+<style>
+.sheet{position:fixed;z-index:5;left:0;right:0;bottom:0;max-width:588px;max-height:80%;margin:0 auto;background:#1b0c0c;border-radius:18px 18px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;overflow:auto}
+.sheet header{display:flex;align-items:center;justify-content:space-between}.sheet h2{margin:0;font-size:24px;font-weight:800}
+.sheet h3{margin:6px 0 0;font-size:17px;font-weight:700}
+#q{width:100%;height:48px;border-radius:10px;border:2px solid var(--line);background:#2d1614;padding:0 12px}
+#hits{overflow:auto;display:grid;min-height:120px}#hits button{flex:none;display:flex;justify-content:space-between;align-items:center;gap:10px;background:none;border-bottom:1px solid var(--line);border-radius:0;text-align:left;padding:8px 2px}
+#hits span{color:var(--dim);font-size:15px}
+.lay{display:grid;grid-template-columns:minmax(70px,1fr) minmax(0,3fr);align-items:center;gap:8px}
+.seg{display:flex;border-radius:10px;overflow:hidden;background:#3a1c18}.seg button{flex:1;border-radius:0;background:none;padding:0 4px;font-size:15px}
+.seg button[aria-pressed=true]{background:#f6ebdd;color:#24100f;font-weight:700}
+.sheet small{font-size:13px;color:var(--dim);line-height:1.4}.sheet a{color:#ffc9a3}
+</style>
+<section class="sheet" id="sFind" hidden><header><h2>Find a part</h2><button data-x>Close</button></header><input id="q" type="search" placeholder="Heart, femur, aorta" aria-label="Search body parts" autocomplete="off"><div id="hits"></div></section>
+<section class="sheet" id="sOpt" hidden><header><h2>Options</h2><button data-x>Close</button></header>
+ <div class="lay"><b>Body</b><div class="seg" id="sex"></div></div>
+ <div class="lay"><b>Pulse</b><div class="seg" id="flow"></div></div>
+ <div class="lay"><label for="str"><b>Overlay</b></label><input id="str" type="range" min="0.3" max="1" step="0.05" value="0.9" style="width:100%;height:44px;accent-color:#e8513c"></div>
+ <h3>How each layer is drawn</h3><div id="lays" style="display:grid;gap:8px"></div>
+ <button id="oPhoto">Map onto a photo of someone</button><button id="oClear" hidden>Remove the photo</button>
+ <small>Arteries are red and veins are blue by convention. This is a standard anatomy model fitted to a person's pose, not a scan of their body. For learning, not for diagnosis. Camera frames and photos are processed on this device and never uploaded. The nerve layer covers the brain, spinal cord, and cranial and eye nerves only.</small>
+ <small>Anatomy: BodyParts3D &copy; The Database Center for Life Science (CC BY 4.0); female organs: Human Reference Atlas 3D Reference Organs, HuBMAP (CC BY 4.0); female body: MakeHuman (CC0). Modified by <a href="https://github.com/MervinR07/open-anatomy-3d">open-anatomy-3d</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Meshes simplified further for this page. Body tracking: MoveNet by Google, Apache 2.0.</small>
+</section>
+<input id="file" type="file" accept="image/*" hidden>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+<script type="module" src="app.js"></script>
+</body></html>
